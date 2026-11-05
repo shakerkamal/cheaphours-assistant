@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CheapHours.Assistant.McpServer/CheapHours.Assistant.McpServer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CheapHours.Assistant.Tests/CheapHours.Assistant.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,4 @@
+* text=auto
+
+# The copied public contract must compare byte-for-byte with the CheapHours repo on Windows and Linux.
+contracts/*.json text eol=lf
