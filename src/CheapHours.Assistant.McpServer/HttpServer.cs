@@ -11,7 +11,7 @@ internal static class HttpServer
 
         // Stateful sessions (the default): asking the user to confirm a write through elicitation is a
         // server-to-client request, which a stateless server cannot make.
-        builder.Services.AddCheapHoursMcpServer().WithHttpTransport();
+        builder.Services.AddCheapHoursMcpServer(builder.Configuration).WithHttpTransport();
         configure?.Invoke(builder);
 
         var app = builder.Build();

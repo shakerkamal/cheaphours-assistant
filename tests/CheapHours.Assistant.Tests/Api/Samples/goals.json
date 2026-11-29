@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "id": "goal_7",
+      "vehicleDeviceId": "dev_car1",
+      "chargerDeviceId": "dev_charger1",
+      "targetSocPercent": 80,
+      "departureAt": "2026-11-29T06:00:00Z",
+      "currentPlan": {
+        "id": "plan_8812",
+        "version": 1,
+        "status": "Draft",
+        "expiresAt": "2026-11-28T06:10:00Z"
+      }
+    }
+  ],
+  "nextCursor": null
+}

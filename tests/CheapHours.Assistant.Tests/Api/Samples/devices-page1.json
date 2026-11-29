@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "id": "dev_charger1",
+      "providerId": "ocpp",
+      "type": "Charger",
+      "capabilities": [
+        "ReadTelemetry",
+        "StartStop",
+        "SetPowerLimit"
+      ],
+      "status": "Available",
+      "lastSeenAt": "2026-11-28T05:55:00Z",
+      "lastReading": {
+        "ts": "2026-11-28T05:55:00Z",
+        "powerW": null,
+        "energyWh": 123456,
+        "socPercent": null
+      },
+      "batteryCapacityWh": null,
+      "maxPowerW": 11000
+    }
+  ],
+  "nextCursor": "c2"
+}

@@ -1,0 +1,57 @@
+# Weekly and by hand: has CheapHours's contract moved on since the copy was synced? Fails, naming both commits and the
+# sync command, when docs/api/openapi.v1.json on CheapHours's main differs from contracts/openapi.v1.json. It only
+# reads: syncing stays a reviewed change in this repo.
+name: Contract freshness
+
+on:
+  schedule:
+    - cron: '17 5 * * 1' # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the contract's source record
+        id: source
+        run: |
+          record=contracts/openapi.v1.source.json
+          repository="$(jq -r '.repository' "$record")"
+          commit="$(jq -r '.commit' "$record")"
+          [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error file=$record::repository is not owner/name."; exit 1; }
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error file=$record::commit is not 40 lowercase hex characters."; exit 1; }
+          {
+            echo "repository=$repository"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the contract on CheapHours's main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.source.outputs.repository }}
+          ref: main
+          path: upstream
+          sparse-checkout: docs/api/openapi.v1.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Compare byte for byte
+        env:
+          REPOSITORY: ${{ steps.source.outputs.repository }}
+          RECORDED: ${{ steps.source.outputs.commit }}
+        run: |
+          main="$(git -C upstream rev-parse HEAD)"
+          if cmp --silent contracts/openapi.v1.json upstream/docs/api/openapi.v1.json; then
+            echo "The copy (synced at $RECORDED) matches $REPOSITORY main at $main."
+          else
+            echo "::error file=contracts/openapi.v1.json::CheapHours's contract has moved on. The copy was synced at $RECORDED; $REPOSITORY main is at $main. Run scripts/sync-contract.sh against a CheapHours checkout of main and commit both files."
+            exit 1
+          fi

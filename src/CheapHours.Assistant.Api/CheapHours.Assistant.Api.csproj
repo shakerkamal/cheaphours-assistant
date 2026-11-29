@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The typed client for the CheapHours /v1 API. Its only coupling to CheapHours is contracts/openapi.v1.json. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CheapHours.Assistant.Tests" />
+  </ItemGroup>
+</Project>

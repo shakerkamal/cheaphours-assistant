@@ -1,0 +1,26 @@
+# Weekly, grouped update proposals. Dependabot only proposes: each pull request runs the full pipeline, and merging a
+# package bump stays the owner's decision (Microsoft.* 10.0.x packages follow the installed runtime patch).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups: # a package joins the first group it matches
+      microsoft:
+        patterns: ['Microsoft.*', 'System.*']
+      modelcontextprotocol:
+        patterns: ['ModelContextProtocol*']
+      test:
+        patterns: ['xunit*', 'WireMock*']
+      other:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
