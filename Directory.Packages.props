@@ -8,7 +8,7 @@
     <!-- Microsoft.* 10.0.x packages match the installed runtime patch (10.0.12), as in the main repo. -->
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.12" />
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.3.1" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
   </ItemGroup>
 
   <ItemGroup Label="Testing">
@@ -17,7 +17,7 @@
     <!-- Not used directly: WireMock.Net.Minimal brings 2.3.0, which has a moderate advisory (GHSA-6527-9fp8-r4x6)
          and fails the audited restore. The test project references the fixed version, as CheapHours's tests do. -->
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="10.0.15" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.3.1" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
     <PackageVersion Include="WireMock.Net.Minimal" Version="2.19.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
   </ItemGroup>
