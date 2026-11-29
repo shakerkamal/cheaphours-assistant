@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "start": "2026-11-28T05:00:00Z",
+      "end": "2026-11-28T05:15:00Z",
+      "avgPowerW": 7200,
+      "energyWh": 1800,
+      "socPercent": 41.5
+    }
+  ],
+  "nextCursor": null
+}

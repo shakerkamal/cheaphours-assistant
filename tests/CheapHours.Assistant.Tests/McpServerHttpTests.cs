@@ -12,7 +12,11 @@ public sealed class McpServerHttpTests
     public async Task Client_ConnectsOverStreamableHttp_AndSeesTheServer()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = HttpServer.Build([], builder => builder.WebHost.UseTestServer());
+        await using var app = HttpServer.Build([], builder =>
+        {
+            builder.WebHost.UseTestServer();
+            TestSettings.Add(builder, TestSettings.CheapHours());
+        });
         await app.StartAsync(ct);
         using var http = app.GetTestClient();
 
@@ -34,7 +38,11 @@ public sealed class McpServerHttpTests
     public async Task LivenessProbe_Answers200()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = HttpServer.Build([], builder => builder.WebHost.UseTestServer());
+        await using var app = HttpServer.Build([], builder =>
+        {
+            builder.WebHost.UseTestServer();
+            TestSettings.Add(builder, TestSettings.CheapHours());
+        });
         await app.StartAsync(ct);
         using var http = app.GetTestClient();
 

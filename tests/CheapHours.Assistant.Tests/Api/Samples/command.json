@@ -1,0 +1,24 @@
+{
+  "id": "cmd_42",
+  "deviceId": "dev_charger1",
+  "type": "SetPowerLimit",
+  "parameters": {
+    "maxPowerW": 7400
+  },
+  "state": "Confirmed",
+  "attempts": 1,
+  "history": [
+    {
+      "state": "Pending",
+      "at": "2026-11-28T06:00:00Z",
+      "vendorRef": null,
+      "reason": null
+    },
+    {
+      "state": "Confirmed",
+      "at": "2026-11-28T06:00:05Z",
+      "vendorRef": "ocpp-17",
+      "reason": null
+    }
+  ]
+}

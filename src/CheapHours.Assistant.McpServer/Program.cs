@@ -1,4 +1,5 @@
 using CheapHours.Assistant.McpServer;
+using Microsoft.Extensions.Options;
 
 if (!TransportOption.TryParse(args, out var transport, out var error))
 {
@@ -6,13 +7,28 @@ if (!TransportOption.TryParse(args, out var transport, out var error))
     return 2;
 }
 
-if (transport == McpTransport.Http)
+try
 {
-    await HttpServer.Build(args).RunAsync();
+    if (transport == McpTransport.Http)
+    {
+        await HttpServer.Build(args).RunAsync();
+    }
+    else
+    {
+        await StdioServer.Build(args).RunAsync();
+    }
 }
-else
+catch (OptionsValidationException invalid)
 {
-    await StdioServer.Build(args).RunAsync();
+    // The CheapHours settings failed their startup check. The messages name settings, never their values, and go to
+    // standard error: in stdio mode standard output carries only the MCP protocol.
+    await Console.Error.WriteLineAsync("cheaphours-assistant cannot start: the CheapHours settings are invalid.");
+    foreach (var failure in invalid.Failures)
+    {
+        await Console.Error.WriteLineAsync("  " + failure);
+    }
+
+    return 3;
 }
 
 return 0;

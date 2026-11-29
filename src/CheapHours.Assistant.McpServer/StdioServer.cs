@@ -11,7 +11,7 @@ internal static class StdioServer
         builder.Logging.ClearProviders();
         builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 
-        builder.Services.AddCheapHoursMcpServer().WithStdioServerTransport();
+        builder.Services.AddCheapHoursMcpServer(builder.Configuration).WithStdioServerTransport();
         return builder.Build();
     }
 }

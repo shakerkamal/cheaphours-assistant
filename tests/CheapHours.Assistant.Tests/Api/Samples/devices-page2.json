@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": "dev_car1",
+      "providerId": "carcloud",
+      "type": "Vehicle",
+      "capabilities": [
+        "ReadTelemetry",
+        "ReadStateOfCharge",
+        "StartStop"
+      ],
+      "status": "Offline",
+      "lastSeenAt": null,
+      "lastReading": null,
+      "batteryCapacityWh": 60000,
+      "maxPowerW": null
+    }
+  ],
+  "nextCursor": null
+}

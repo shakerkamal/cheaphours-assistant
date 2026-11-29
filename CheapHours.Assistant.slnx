@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/CheapHours.Assistant.Api/CheapHours.Assistant.Api.csproj" />
     <Project Path="src/CheapHours.Assistant.McpServer/CheapHours.Assistant.McpServer.csproj" />
   </Folder>
   <Folder Name="/tests/">

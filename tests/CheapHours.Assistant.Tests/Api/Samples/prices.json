@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "zone": "DE-LU",
+      "start": "2026-11-28T06:00:00Z",
+      "end": "2026-11-28T06:15:00Z",
+      "priceEurPerMwh": 87.31
+    },
+    {
+      "zone": "DE-LU",
+      "start": "2026-11-28T06:15:00Z",
+      "end": "2026-11-28T06:30:00Z",
+      "priceEurPerMwh": -4.2
+    }
+  ],
+  "nextCursor": null
+}

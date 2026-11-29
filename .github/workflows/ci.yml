@@ -1,0 +1,116 @@
+# Every pull request and every push to main: lint the workflows; restore locked and audited, build in Release with
+# warnings as errors and run every test on Linux; and check the contract copy against the CheapHours commit it records.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The default token reads the repository and nothing else. No job needs a secret, so forks get the same checks.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its previous run; runs for main queue.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo "$ACTIONLINT_IMAGE" -color
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Restore (locked, audited)
+        run: dotnet restore --locked-mode
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Tests (contract, client, workflow policy, MCP server)
+        run: |
+          dotnet test --project tests/CheapHours.Assistant.Tests --configuration Release --no-build \
+            --results-directory "$GITHUB_WORKSPACE/TestResults" --report-xunit-trx
+
+      - name: Keep test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: TestResults/
+          retention-days: 14
+          if-no-files-found: warn
+
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the contract's source record
+        id: source
+        run: |
+          record=contracts/openapi.v1.source.json
+          repository="$(jq -r '.repository' "$record")"
+          commit="$(jq -r '.commit' "$record")"
+          path="$(jq -r '.path' "$record")"
+          # Checked before use: these values choose what is checked out.
+          [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error file=$record::repository is not owner/name."; exit 1; }
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error file=$record::commit is not 40 lowercase hex characters."; exit 1; }
+          [[ "$path" == "docs/api/openapi.v1.json" ]] || { echo "::error file=$record::path is not docs/api/openapi.v1.json."; exit 1; }
+          {
+            echo "repository=$repository"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the contract at the recorded commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.source.outputs.repository }}
+          ref: ${{ steps.source.outputs.commit }}
+          path: upstream
+          sparse-checkout: docs/api/openapi.v1.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Compare byte for byte
+        env:
+          REPOSITORY: ${{ steps.source.outputs.repository }}
+          COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          if cmp contracts/openapi.v1.json upstream/docs/api/openapi.v1.json; then
+            echo "contracts/openapi.v1.json matches docs/api/openapi.v1.json at $REPOSITORY@$COMMIT."
+          else
+            echo "::error file=contracts/openapi.v1.json::The copy differs from docs/api/openapi.v1.json at $REPOSITORY@$COMMIT, the commit its source record names. Run scripts/sync-contract.sh against a CheapHours checkout and commit both files."
+            exit 1
+          fi

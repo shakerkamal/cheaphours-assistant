@@ -1,0 +1,26 @@
+{
+  "id": "plan_8812",
+  "goalId": "goal_7",
+  "version": 1,
+  "status": "Draft",
+  "slots": [
+    {
+      "start": "2026-11-29T01:00:00Z",
+      "end": "2026-11-29T01:15:00Z",
+      "powerW": 11000
+    },
+    {
+      "start": "2026-11-29T01:15:00Z",
+      "end": "2026-11-29T01:30:00Z",
+      "powerW": 11000
+    }
+  ],
+  "expectedCostEur": 3.12,
+  "arrivalCostEur": 5.4,
+  "savingsEur": 2.28,
+  "targetMissed": false,
+  "pricesComplete": true,
+  "expiresAt": "2026-11-28T06:10:00Z",
+  "proposedTargetSocPercent": null,
+  "proposedDepartureAt": null
+}

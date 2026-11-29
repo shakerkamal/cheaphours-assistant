@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <!-- Lifts WireMock's vulnerable transitive 2.3.0; see Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" />
     <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="WireMock.Net.Minimal" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\CheapHours.Assistant.Api\CheapHours.Assistant.Api.csproj" />
     <ProjectReference Include="..\..\src\CheapHours.Assistant.McpServer\CheapHours.Assistant.McpServer.csproj" />
   </ItemGroup>
 </Project>
