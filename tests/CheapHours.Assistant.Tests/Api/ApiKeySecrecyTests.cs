@@ -19,11 +19,13 @@ public sealed class ApiKeySecrecyTests
         using var fake = new CheapHoursFake()
             .Answer("GET", "/v1/devices/dev_charger1", 200, "device")
             .Answer("POST", "/v1/plans/plan_8812/confirm", 202, "plan-confirmed")
+            .Answer("POST", "/v1/goals/goal_7/cancel", 202, "goal-cancelled")
             .AnswerProblem("GET", "/v1/devices", 401, "unauthorized", "A valid API key is required.");
         using var api = ApiHarness.For(fake);
 
         (await api.Read.GetDeviceAsync(DeviceId.Parse("dev_charger1"), ct)).Value();
         (await api.Execute.ConfirmPlanAsync(PlanId.Parse("plan_8812"), IdempotencyKey.New(), ct)).Value();
+        (await api.Execute.CancelGoalAsync(GoalId.Parse("goal_7"), IdempotencyKey.New(), ct)).Value();
         var unauthorized = (await api.Read.ListDevicesAsync(cancellationToken: ct)).Problem();
 
         // The requests did carry the keys, and the HTTP client logged its headers at Trace.

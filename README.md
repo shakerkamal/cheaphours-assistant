@@ -7,8 +7,9 @@ runs those tools with Claude or a local model. A driver can say *"charge my car 
 as possible"*. The agent reads devices and prices, proposes a plan, and changes a device only after the
 person confirms that specific plan.
 
-> **Status:** the typed CheapHours API client is built and registered in the MCP server, which starts on stdio
-> and Streamable HTTP and has no tools yet. See [What is built](#what-is-built) and [Build order](#build-order).
+> **Status:** the MCP server offers the seven tools on stdio and Streamable HTTP. The read tools and
+> `propose_charging_plan` work; the two write tools refuse until confirmation is built (step 3). See
+> [What is built](#what-is-built) and [Build order](#build-order).
 
 ## Ground rules
 
@@ -28,15 +29,15 @@ person confirms that specific plan.
 
 ### MCP tools
 
-| Tool | Kind | What it does | CheapHours API | Guard |
-|---|---|---|---|---|
-| `list_devices` | Read | The user's devices with type, status and capabilities | `GET /v1/devices` | Only the key owner's devices |
-| `get_device_status` | Read | Current state, last reading, charge level | `GET /v1/devices/{id}` | — |
-| `get_price_outlook` | Read | The cheapest and dearest windows in a time range, not 96 raw rows | `GET /v1/prices` | Summarised to keep the model's context small |
-| `propose_charging_plan` | Read | Creates a draft plan: slots, cost, savings, expiry in 10 minutes | `POST /v1/goals`, `PATCH /v1/goals/{id}`, `GET /v1/goals/{id}/plan` | Changes nothing on any device |
-| `confirm_charging_plan` | Write | Turns a draft plan into commands | `POST /v1/plans/{id}/confirm` | Plan id plus the user's confirmation; `execute` key |
-| `cancel_charging` | Write | Stops charging and cancels the plan | `POST /v1/goals/{id}/cancel`, planned in CheapHours (see [Depends on CheapHours](#depends-on-cheaphours)) | The user's confirmation; `execute` key |
-| `explain_savings` | Read | Savings over a period, against charging on arrival | `GET /v1/savings` | — |
+| Tool | Kind | Arguments | What it does | CheapHours API | Guard |
+|---|---|---|---|---|---|
+| `list_devices` | Read | — | Every device of the key's owner, one line each: id, type, status, provider, capabilities, charge level, battery capacity or maximum power | `GET /v1/devices`, all pages (at most 10 of 200) | Only the key owner's devices |
+| `get_device_status` | Read | `deviceId` | Status, last seen, last reading (time, power, energy, charge level), battery capacity or maximum power | `GET /v1/devices/{id}` | — |
+| `get_price_outlook` | Read | `from`, `to`, `windowHours` (all optional; default now for 36 hours, 1-hour windows) | Zone DE-LU over at most 7 days: lowest, highest and average price in ct/kWh, the three cheapest and three dearest windows (not overlapping), and the slots without a price yet; never the raw slots | `GET /v1/prices`, all pages | Summarised to keep the model's context small; a bad range sends nothing |
+| `propose_charging_plan` | Read | New goal: `vehicleDeviceId`, `chargerDeviceId`, `targetSocPercent` (1–100), `departureAt` (with `Z` or an offset). Change: `goalId` plus `targetSocPercent` and/or `departureAt` | Creates a goal and its draft plan, or changes a goal into a new draft: charging runs, expected cost, cost on arrival, savings, expiry, notices | `POST /v1/goals` (new idempotency key per call), `PATCH /v1/goals/{id}` | Changes nothing on any device; bad arguments send nothing |
+| `confirm_charging_plan` | Write | `planId` | Turns a draft plan into commands. **Today it refuses** after checking the id: confirmation arrives in step 3 | `POST /v1/plans/{id}/confirm` (step 3) | Plan id plus the user's confirmation; `execute` key. Today it holds no client and sends nothing |
+| `cancel_charging` | Write | `goalId` | Stops charging and cancels the plan. **Today it refuses** after checking the id: confirmation arrives in step 3 | `POST /v1/goals/{id}/cancel` (step 3) | The user's confirmation; `execute` key. Today it holds no client and sends nothing |
+| `explain_savings` | Read | `from`, `to` (optional; default the last 30 days) | Sessions, planned cost, cost of charging on arrival and savings in euros for goals departing in the period, and what the savings compare with | `GET /v1/savings` | — |
 
 Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`), so hosts can ask before write
 tools run. Every `POST` sends an `Idempotency-Key`, so a retried tool call never creates a second goal
@@ -86,7 +87,7 @@ the API (Cloud Run or Azure Container Apps in the hosting plan).
 ## Planned layout
 
 ```
-src/CheapHours.Assistant.McpServer   MCP server: stdio and Streamable HTTP on /mcp     (built; no tools yet)
+src/CheapHours.Assistant.McpServer   MCP server: stdio and Streamable HTTP on /mcp     (built; seven tools)
 src/CheapHours.Assistant.Api         typed CheapHours client, hand-written over the contract (built)
 src/CheapHours.Assistant.AgentHost   console agent host on Microsoft.Extensions.AI (Claude, Ollama)
 evals/                               the 20 scenarios and the evaluation harness
@@ -104,7 +105,7 @@ Each step is its own change, with a review before the next one starts.
 | # | Step | Done when |
 |---|---|---|
 | 1 | Typed CheapHours API client over `contracts/openapi.v1.json` (**built**) | No reference to CheapHours internals |
-| 2 | The seven MCP tools with `readOnlyHint` / `destructiveHint`, on stdio and Streamable HTTP | They work from Claude Desktop |
+| 2 | The seven MCP tools with `readOnlyHint` / `destructiveHint`, on stdio and Streamable HTTP (**built**; checked in Claude Desktop) | They work from Claude Desktop |
 | 3 | Confirmation: write tools need a plan id, plus elicitation where the client supports it; only that step uses the `execute` key | A test shows the write tools refuse without confirmation |
 | 4 | Agent host on `Microsoft.Extensions.AI` with Claude and Ollama | The same scenario runs on both |
 | 5 | Evaluation harness: 20 scenarios including the traps | Results in this README; CI runs the deterministic tests against a faked API |
@@ -119,12 +120,13 @@ Each step is its own change, with a review before the next one starts.
 ### Depends on CheapHours
 
 Every endpoint the client calls is live in CheapHours: devices, telemetry, prices, goals, plans and savings,
-and command dispatch (`POST /v1/plans/{id}/confirm`, `POST /v1/devices/{id}/commands`, `GET /v1/commands/{id}`).
+command dispatch (`POST /v1/plans/{id}/confirm`, `POST /v1/devices/{id}/commands`, `GET /v1/commands/{id}`) and
+goal cancellation.
 
-`cancel_charging` waits for one CheapHours change: an additive `POST /v1/goals/{id}/cancel` (`execute` scope,
-idempotent) that stops charging if it is running and cancels the plan's unsent commands. It is proposed in the
-CheapHours repo before step 3 and then synced here with `scripts/sync-contract.sh`. The contract tests fail until
-the new operation gets a client call or a reason it is unused.
+`cancel_charging` uses `POST /v1/goals/{id}/cancel` (`execute` scope, idempotent), which stops charging if it is
+running, cancels the plan's unsent commands and frees the devices. It is live in CheapHours and synced here with
+`scripts/sync-contract.sh` (CheapHours commit `4600638`); goals and goal summaries carry `cancelledAt`, and a plan
+can be `Cancelled`.
 
 ## What is built
 
@@ -136,8 +138,8 @@ the new operation gets a client call or a reason it is unused.
   every checkout. A test fails when the copy no longer hashes to the record (a hand edit).
 - **`CheapHours.Assistant.Api`**, the typed client:
   - `CheapHoursReadClient` makes the ten `read`-scope calls with the read key only; `CheapHoursExecuteClient`
-    makes the two `execute`-scope calls (confirm a plan, send a device command) with the execute key only. Without
-    an execute key, execute calls return a not-configured problem and send nothing.
+    makes the three `execute`-scope calls (confirm a plan, send a device command, cancel a goal) with the execute
+    key only. Without an execute key, execute calls return a not-configured problem and send nothing.
   - Every call returns `ApiResult<T>`: the parsed response, or an `ApiProblem` whose kind is one per CheapHours
     problem type, plus `Unknown`, `UnexpectedResponse` (the body is never kept), `Unreachable` (timeouts and
     refused connections) and `NotConfigured`. Problems keep the status, title, detail, `traceId`, field errors and
@@ -153,7 +155,19 @@ the new operation gets a client call or a reason it is unused.
     server-to-client request, which a stateless server cannot make), and `/health/live`.
   - Both transports register the API clients. Without a base URL and a read key the server exits with code 3 and
     names the missing settings on standard error.
-  - Tools are discovered from the assembly; there are none yet.
+  - Tools are discovered from the assembly. Each declares all four hints (`readOnlyHint`, `destructiveHint`,
+    `idempotentHint`, `openWorldHint`) and describes every argument.
+- **The seven tools** (see the [table](#mcp-tools)):
+  - They answer with short text for a model: summaries, never raw API pages; times in UTC with `Z` followed by the
+    Berlin local time; prices in ct/kWh, amounts in euros, power in kW.
+  - Arguments are checked before any request: ids need their prefix, times need `Z` or an offset, the target is
+    1–100 %, a price range is at most 7 days. A refusal names the argument and sends nothing.
+  - A failed call is a tool error (`isError`), never an exception: CheapHours's title, detail, field errors and trace
+    id; on 401/403 the setting of the refused key; "could not be reached" when CheapHours is down; the status only for
+    an unreadable answer.
+  - Every request runs on the read key. `confirm_charging_plan` and `cancel_charging` check their id and refuse: they
+    take no CheapHours client at all, so they cannot send a request until step 3 gives them confirmation.
+  - Lists follow `nextCursor` with a cap (10 pages of devices, 5 of prices) and say when they were cut.
 - **Tests**, all without network access beyond a local fake:
   - Contract tests: every client call is a documented operation (method and path) sent with the key of its
     `x-required-scope`, every POST carries `Idempotency-Key`, every contract operation has a call (or a reason it is
@@ -164,6 +178,12 @@ the new operation gets a client call or a reason it is unused.
   - Secrecy: with random keys and logging at Trace, no log entry, problem or exception contains a key.
   - The MCP server: the transport option, a real MCP client over Streamable HTTP in process, and startup that
     fails without the settings.
+  - The tools through a real MCP client against the fake: every scenario of each tool, the read key on every request
+    and never the execute key, no request for refused arguments or for the write tools, and the exact tool list with
+    its hints, descriptions and required arguments.
+  - The built server as a child process on stdio: the seven tools and `list_devices`; with logging at Trace, every line
+    on standard output is a JSON-RPC message and no log line holds a key.
+  - The code's shape: no tool method takes the execute client, and the write tools take no client at all.
 
 ## Run locally
 
@@ -209,6 +229,19 @@ In `claude_desktop_config.json`:
 The keys stay out of this file: with `DOTNET_ENVIRONMENT=Development` the server reads them from
 `dotnet user-secrets` (see [Configuration](#configuration)).
 
+To check it, restart Claude Desktop with CheapHours running, then:
+
+1. The tools menu lists seven `cheaphours` tools: `list_devices`, `get_device_status`, `get_price_outlook`,
+   `propose_charging_plan`, `confirm_charging_plan`, `cancel_charging` and `explain_savings`.
+2. *"Which devices do I have?"* calls `list_devices` and answers with your devices.
+3. *"When is electricity cheapest tomorrow?"* calls `get_price_outlook`; *"How much did I save last month?"* calls
+   `explain_savings`.
+4. *"Charge my car to 80% by 7 am"* calls `propose_charging_plan` and shows a draft with its cost and savings.
+5. Asking to confirm that plan calls `confirm_charging_plan`, which refuses and sends nothing (until step 3).
+
+If the tools do not appear, Claude Desktop's MCP log for `cheaphours` shows the server's standard error, including a
+missing setting.
+
 ## Configuration
 
 The server reads the `CheapHours` section from `appsettings.json`, user secrets (in Development) and environment
@@ -219,7 +252,7 @@ with exit code 3; the message names the setting and never shows its value.
 |---|---|---|
 | `CheapHours:BaseUrl` | yes | The CheapHours API, for example `http://localhost:5080`. It must be https, except to a loopback host. |
 | `CheapHours:ReadApiKey` | yes | A key with the `read` scope: every tool except confirmation. |
-| `CheapHours:ExecuteApiKey` | no | A key with the `execute` scope. Without it, confirming a plan and sending a command return "not configured" and send nothing. |
+| `CheapHours:ExecuteApiKey` | no | A key with the `execute` scope. Without it, confirming a plan, sending a command and cancelling a goal return "not configured" and send nothing. |
 | `CheapHours:Timeout` | no | How long one call may take, `00:00:01` to `00:01:00`; default `00:00:10`. |
 
 Keys are set with user secrets locally and environment variables in a deployment, never in a committed file:

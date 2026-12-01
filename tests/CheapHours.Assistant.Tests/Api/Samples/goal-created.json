@@ -4,7 +4,8 @@
     "vehicleDeviceId": "dev_car1",
     "chargerDeviceId": "dev_charger1",
     "targetSocPercent": 80,
-    "departureAt": "2026-11-29T06:00:00Z"
+    "departureAt": "2026-11-29T06:00:00Z",
+    "cancelledAt": null
   },
   "plan": {
     "id": "plan_8812",

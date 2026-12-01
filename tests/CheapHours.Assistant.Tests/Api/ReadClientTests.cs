@@ -84,10 +84,12 @@ public sealed class ReadClientTests : IDisposable
         _fake.Answer("GET", "/v1/goals", 200, "goals");
         using var api = ApiHarness.For(_fake);
 
-        var goal = Assert.Single((await api.Read.ListGoalsAsync(cancellationToken: ct)).Value().Data);
+        var goals = (await api.Read.ListGoalsAsync(cancellationToken: ct)).Value().Data;
 
-        Assert.Equal("goal_7", goal.Id.Value);
-        Assert.Equal(PlanStatus.Draft, goal.CurrentPlan.Status);
+        Assert.Equal(["goal_7", "goal_6"], goals.Select(g => g.Id.Value));
+        var open = goals[0];
+        Assert.Equal(PlanStatus.Draft, open.CurrentPlan.Status);
+        Assert.Null(open.CancelledAt);
     }
 
     [Fact]

@@ -9,4 +9,5 @@ public enum PlanStatus
     Confirmed,
     Superseded,
     Expired,
+    Cancelled,
 }

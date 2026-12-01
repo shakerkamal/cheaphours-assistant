@@ -21,8 +21,8 @@ README describes the tools, the confirmation rule, the evaluation and the build 
 
 ## Status
 
-**Next:** the typed client (`add-cheaphours-client`) is built and its local gate is green; waiting for the user's
-review, then a pull request whose run is the pipeline's first proof, before `/opsx:archive`.
+**Next:** build order step 2, the seven MCP tools (`add-mcp-tools`), is implemented, its gate is green and all seven
+tools work from Claude Desktop; a pull request, then archiving. Then step 3, confirmation.
 
 ### Done
 
@@ -32,10 +32,11 @@ review, then a pull request whose run is the pipeline's first proof, before `/op
 - **Contract sync:** `contracts/openapi.v1.json` is a byte-for-byte copy (LF everywhere) of CheapHours's contract at
   the commit recorded in `contracts/openapi.v1.source.json` (repository, commit, path, SHA-256).
   `scripts/sync-contract.sh [checkout]` copies from the checkout's `HEAD`, refuses uncommitted contract changes and
-  changes nothing on failure. `ContractSourceTests` fail on a hand edit, naming both hashes and the script.
+  changes nothing on failure. `ContractSourceTests` fail on a hand edit, naming both hashes and the script. Synced at
+  CheapHours `4600638`, which added `POST /v1/goals/{id}/cancel`, `cancelledAt` on goals and `PlanStatus.Cancelled`.
 - **Typed CheapHours client (`CheapHours.Assistant.Api`, hand-written):**
   - `CheapHoursReadClient` (ten `read` calls, read key only) and `CheapHoursExecuteClient` (confirm a plan, send a
-    device command; execute key only, or `NotConfigured` with no request when it is absent), each a typed
+    device command, cancel a goal; execute key only, or `NotConfigured` with no request when it is absent), each a typed
     `HttpClient` registered by `AddCheapHoursApi` with `X-Api-Key` redacted from its logs.
   - One send path: `ApiResult<T>` (`Ok` / `Failed`), never an exception except the caller's cancellation;
     `ApiProblem` with one `ProblemKind` per `x-problem-types` entry (exact URI) plus `Unknown`, `UnexpectedResponse`
@@ -49,8 +50,17 @@ review, then a pull request whose run is the pipeline's first proof, before `/op
     validated at startup: https except to loopback, keys of visible ASCII; messages name the setting, never a value.
 - **MCP server host:** stdio (default; logs to standard error) and Streamable HTTP on `/mcp` (stateful
   sessions, for elicitation) with `/health/live`; server name `cheaphours-assistant`; tools discovered
-  from the assembly (none yet). Both transports register the API clients; invalid settings exit with code 3 and the
+  from the assembly. Both transports register the API clients; invalid settings exit with code 3 and the
   setting names on standard error, with nothing on standard output.
+- **The seven MCP tools (`McpServer/Tools`, change `add-mcp-tools`, not archived yet; checked by hand in Claude Desktop):**
+  - `list_devices`, `get_device_status`, `get_price_outlook` (DE-LU, at most 7 days, summary via the pure
+    `PriceOutlook`), `explain_savings` (read-only); `propose_charging_plan` (creates a goal or changes one into a new
+    draft; not read-only, not destructive); `confirm_charging_plan` and `cancel_charging` (destructive; they check the
+    id and refuse, taking no client, until step 3). All four hints on every tool, `openWorldHint` false.
+  - Static tool classes with DI-injected parameters; only `CheapHoursReadClient` and `TimeProvider`. Shared
+    `ToolResults` (success, argument errors, problems as `isError` text), `ToolText` (UTC with Berlin time; the zone
+    falls back to `W. Europe Standard Time`, as `InvariantGlobalization` leaves no ICU on Windows), `ToolArguments`
+    (typed ids, times with `Z` or an offset, ranges), `Paging` (cursor with a cap).
 - **Tests:**
   - Contract tests against `contracts/openapi.v1.json`: every call matches its operation by method and path and
     carries the key of its scope; every POST sends `Idempotency-Key`; every contract operation has a call or an
@@ -61,6 +71,11 @@ review, then a pull request whose run is the pipeline's first proof, before `/op
     errors, `Retry-After`, cancellation, the missing execute key.
   - `ApiKeySecrecyTests`: random keys, logging at Trace, no key in any log entry, problem or exception.
   - Transport option parsing; a real MCP client over Streamable HTTP in process; startup without settings.
+  - Tools through a real `McpClient` (`McpToolHarness`, both keys configured) against `CheapHoursFake`: every spec
+    scenario, read key only, no request for refused arguments or write tools; the exact tool list with hints,
+    descriptions and required arguments (`McpServerHttpTests`); the built dll on stdio with Trace logging, every
+    stdout line JSON-RPC and no key in stderr (`McpServerStdioTests`); `ToolShapeTests` (no tool takes the execute
+    client, write tools take no client).
 
 - **CI (GitHub Actions):** `ci.yml` (`lint`: actionlint from an image pinned by digest; `test`: locked restore,
   Release build, all tests, TRX kept 14 days even on failure; `contract`: the copy compared byte for byte with the
@@ -74,9 +89,6 @@ review, then a pull request whose run is the pipeline's first proof, before `/op
 
 ### Left to build
 
-- **CheapHours change (in the CheapHours repo):** an additive `POST /v1/goals/{id}/cancel` (`execute` scope,
-  idempotent) for `cancel_charging`, then synced here; before the confirmation step.
-- The seven tools with `readOnlyHint` / `destructiveHint`.
 - Confirmation for write tools (plan id, elicitation, `execute` key only there).
 - Agent host on `Microsoft.Extensions.AI` with Claude and Ollama.
 - Evaluation harness (20 scenarios, traps included), results in the README.

@@ -57,6 +57,34 @@ public sealed class JsonTests
     }
 
     [Fact]
+    public void A_listed_goal_that_was_cancelled_reads_its_cancel_time_in_UTC_and_its_Cancelled_plan()
+    {
+        var page = JsonSerializer.Deserialize<Page<GoalSummary>>(CheapHoursFake.Sample("goals"), CheapHoursJson.Options)!;
+
+        var cancelled = page.Data.Single(g => g.Id.Value == "goal_6");
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 26, 22, 40, 0, TimeSpan.Zero), cancelled.CancelledAt);
+        Assert.Equal(TimeSpan.Zero, cancelled.CancelledAt!.Value.Offset);
+        Assert.Equal(PlanStatus.Cancelled, cancelled.CurrentPlan.Status);
+    }
+
+    [Fact]
+    public void A_goal_without_a_cancel_time_has_none()
+    {
+        var created = JsonSerializer.Deserialize<GoalCreated>(CheapHoursFake.Sample("goal-created"), CheapHoursJson.Options)!;
+
+        Assert.Null(created.Goal.CancelledAt);
+    }
+
+    [Fact]
+    public void A_goal_without_the_cancelledAt_member_fails_the_read()
+    {
+        var json = CheapHoursFake.Sample("goal-created").Replace("\"cancelledAt\": null", "\"addedLater\": 1", StringComparison.Ordinal);
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GoalCreated>(json, CheapHoursJson.Options));
+    }
+
+    [Fact]
     public void A_missing_required_member_fails_the_read()
     {
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Device>("""{"id":"dev_1"}""", CheapHoursJson.Options));

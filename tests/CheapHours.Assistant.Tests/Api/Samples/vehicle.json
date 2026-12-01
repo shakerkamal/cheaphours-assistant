@@ -1,0 +1,20 @@
+{
+  "id": "dev_car1",
+  "providerId": "carcloud",
+  "type": "Vehicle",
+  "capabilities": [
+    "ReadTelemetry",
+    "ReadStateOfCharge",
+    "StartStop"
+  ],
+  "status": "Available",
+  "lastSeenAt": "2026-11-28T05:50:00Z",
+  "lastReading": {
+    "ts": "2026-11-28T05:50:00Z",
+    "powerW": 0,
+    "energyWh": 15400,
+    "socPercent": 40
+  },
+  "batteryCapacityWh": 77000,
+  "maxPowerW": null
+}
