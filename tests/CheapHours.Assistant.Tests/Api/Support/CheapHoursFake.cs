@@ -47,6 +47,16 @@ internal sealed class CheapHoursFake : IDisposable
         return this;
     }
 
+    /// <summary>Like <see cref="AnswerWithQuery"/>, with a JSON body given inline.</summary>
+    public CheapHoursFake AnswerWithQueryBody(string method, string path, string param, string value, string body, int status = 200)
+    {
+        _server
+            .Given(Request.Create().WithPath(path).UsingMethod(method).WithParam(param, value))
+            .AtPriority(1)
+            .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json").WithBody(body));
+        return this;
+    }
+
     public CheapHoursFake AnswerBody(string method, string path, int status, string contentType, string body, TimeSpan? delay = null)
     {
         var response = Response.Create().WithStatusCode(status).WithHeader("Content-Type", contentType).WithBody(body);

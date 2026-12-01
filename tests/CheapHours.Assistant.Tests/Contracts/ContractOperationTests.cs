@@ -30,6 +30,7 @@ public sealed class ContractOperationTests
         ("ConfirmPlan", (api, ct) => api.Execute.ConfirmPlanAsync(PlanId.Parse("plan_1"), IdempotencyKey.New(), ct)),
         ("SendDeviceCommand", (api, ct) => api.Execute.SendDeviceCommandAsync(
             DeviceId.Parse("dev_1"), new CreateCommandRequest(CommandType.StartCharging, null), IdempotencyKey.New(), ct)),
+        ("CancelGoal", (api, ct) => api.Execute.CancelGoalAsync(GoalId.Parse("goal_7"), IdempotencyKey.New(), ct)),
     ];
 
     public static TheoryData<string> OperationIds()
@@ -96,12 +97,12 @@ public sealed class ContractOperationTests
     [Fact]
     public void A_new_contract_operation_fails_until_it_gets_a_call_or_a_reason()
     {
-        var planted = OpenApiContract.Committed.Operations.Select(o => o.OperationId).Append("CancelGoal");
+        var planted = OpenApiContract.Committed.Operations.Select(o => o.OperationId).Append("PlantedOperation");
 
         var missing = Uncovered(planted);
 
-        Assert.Equal("CancelGoal", Assert.Single(missing));
-        Assert.Contains("CancelGoal", Message(missing), StringComparison.Ordinal);
+        Assert.Equal("PlantedOperation", Assert.Single(missing));
+        Assert.Contains("PlantedOperation", Message(missing), StringComparison.Ordinal);
     }
 
     private static List<string> Uncovered(IEnumerable<string> operationIds) =>

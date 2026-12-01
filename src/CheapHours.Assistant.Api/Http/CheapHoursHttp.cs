@@ -76,7 +76,7 @@ internal sealed class CheapHoursHttp(HttpClient http, TimeProvider timeProvider,
     {
         Kind = ProblemKind.NotConfigured,
         Title = "The execute key is not configured.",
-        Detail = $"Set {keySetting} to confirm plans and send device commands. Nothing was sent.",
+        Detail = $"Set {keySetting} to confirm plans, send device commands and cancel goals. Nothing was sent.",
         KeySetting = keySetting,
     });
 

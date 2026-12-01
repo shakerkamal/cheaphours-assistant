@@ -1,7 +1,7 @@
 namespace CheapHours.Assistant.Api;
 
 /// <summary>
-/// The two <c>execute</c>-scope operations, sent with the execute key only. Without that key, each call returns a
+/// The three <c>execute</c>-scope operations, sent with the execute key only. Without that key, each call returns a
 /// not-configured problem and sends nothing.
 /// </summary>
 public sealed class CheapHoursExecuteClient
@@ -39,5 +39,18 @@ public sealed class CheapHoursExecuteClient
         return _http.HasApiKey
             ? _http.SendJsonAsync<CommandAccepted>(HttpMethod.Post, path, request, idempotencyKey, cancellationToken)
             : Task.FromResult(_http.NotConfigured<CommandAccepted>());
+    }
+
+    /// <summary>
+    /// <c>POST /v1/goals/{id}/cancel</c>: cancels a goal, which ends its plan and stops the charging it started. Repeat
+    /// with the same key only to retry the same cancel.
+    /// </summary>
+    public Task<ApiResult<GoalCancelled>> CancelGoalAsync(
+        GoalId goalId, IdempotencyKey idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var path = ApiPath.For("v1", "goals", TypedIds.Require(goalId, nameof(goalId)), "cancel");
+        return _http.HasApiKey
+            ? _http.SendJsonAsync<GoalCancelled>(HttpMethod.Post, path, null, idempotencyKey, cancellationToken)
+            : Task.FromResult(_http.NotConfigured<GoalCancelled>());
     }
 }
